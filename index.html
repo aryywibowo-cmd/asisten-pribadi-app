@@ -108,14 +108,31 @@
   // Hanya melayani halaman aplikasi Apps Script yang berada di dalam peluncur ini.
   function b64e(buf) { var u = new Uint8Array(buf), s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
   function b64d(t) { t = String(t).replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; var bin = atob(t), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  // ---------- Input suara: mikrofon dipakai di halaman peluncur (bingkai Google memblokirnya) ----------
+  var rec = null;
+  function suara(tipe, e, balas, gagal) {
+    if (tipe === 'suara-stop') { if (rec) { try { rec.stop(); } catch (x) { } } balas({ ok: true }); return; }
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { balas({ ok: false, error: 'Browser ini belum mendukung pengenalan suara.' }); return; }
+    if (rec) { try { rec.abort(); } catch (x) { } }
+    var kirim = function (o) { o.ap = 1; o.suara = 1; try { e.source.postMessage(o, e.origin); } catch (x) { } };
+    var r = new SR(); rec = r;
+    r.lang = 'id-ID'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+    r.onresult = function (ev) { var t = '', fin = false; for (var i = 0; i < ev.results.length; i++) { t += ev.results[i][0].transcript; if (ev.results[i].isFinal) fin = true; } kirim({ jenis: 'hasil', teks: t, final: fin }); };
+    r.onerror = function (ev) { kirim({ jenis: 'error', error: ev.error }); };
+    r.onend = function () { if (rec === r) rec = null; kirim({ jenis: 'selesai' }); };
+    try { r.start(); balas({ ok: true }); } catch (err) { rec = null; gagal(err); }
+  }
+
   window.addEventListener('message', function (e) {
     var m = e.data;
     if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin) || !m || m.ap !== 1 || !m.type || !e.source) return;
     try { if (e.source.top !== window) return; } catch (x) { return; }
     var balas = function (o) { o.ap = 1; o.balas = m.id; e.source.postMessage(o, e.origin); };
     var gagal = function (err) { balas({ ok: false, error: (err && err.name === 'NotAllowedError') ? 'NotAllowedError' : (err && err.message) || String(err) }); };
-    if (!window.PublicKeyCredential || !navigator.credentials) { balas({ ok: false, error: 'HP/browser ini belum mendukung sidik jari.' }); return; }
     var d = m.data || {};
+    if (m.type === 'suara-mulai' || m.type === 'suara-stop') { suara(m.type, e, balas, gagal); return; }
+    if (!window.PublicKeyCredential || !navigator.credentials) { balas({ ok: false, error: 'HP/browser ini belum mendukung sidik jari.' }); return; }
     if (m.type === 'bio-cek') {
       PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function (v) { balas(v ? { ok: true } : { ok: false, error: 'Atur sidik jari / kunci layar di HP dulu.' }); }, gagal);
     } else if (m.type === 'bio-create') {
