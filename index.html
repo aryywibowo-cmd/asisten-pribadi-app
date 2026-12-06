@@ -94,7 +94,7 @@
     if (y > 1986) return r;
     var kab = PJ[(y - 1867) % 8] === 355, mo = 0;
     for (;;) { var L = mo % 2 === 0 ? 30 : 29; if (mo === 11 && kab) L = 30; if (rem < L) break; rem -= L; mo++; }
-    r.jw = (rem + 1) + ' ' + BLN[mo] + ' ' + y + ' ' + THN[(y - 1867) % 8];
+    r.jw = (rem + 1) + ' ' + BLN[mo] + ' ' + y + ' · Tahun ' + THN[(y - 1867) % 8];
     return r;
   }
 
@@ -115,7 +115,7 @@
     var sp = document.createElement('div'); sp.id = 'splash'; sp.setAttribute('role', 'status');
     var el = function (tag, cls, txt) { var x = document.createElement(tag); if (cls) x.className = cls; if (txt != null) x.textContent = txt; sp.appendChild(x); return x; };
     var ik = el('img'); ik.src = 'icons/icon-512.png'; ik.alt = '';
-    el('div', 'salam', salam + ', Ari');
+    el('div', 'salam', salam + ', ARY');
     el('div', 'nama', 'Asisten Pribadi');
     el('div', 'weton', j.weton);
     el('div', 'tgl', j.tgl);
