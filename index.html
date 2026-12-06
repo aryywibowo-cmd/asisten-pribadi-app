@@ -27,6 +27,24 @@
   .sec{background:rgba(255,255,255,.15);color:#fff}
   .steps{text-align:left;background:rgba(0,0,0,.18);border-radius:14px;padding:12px 14px 12px 32px;margin-top:16px;font-size:14px}
   .small{font-size:12px;opacity:.7;margin-top:18px}
+  #splash{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:24px;text-align:center;color:#fff;
+    background:radial-gradient(circle at 50% 30%,#9a6a1c 0%,#6b430e 45%,#3f2808 100%);transition:opacity .5s ease}
+  #splash.hilang{opacity:0;pointer-events:none}
+  #splash::before{content:"";position:absolute;inset:0;opacity:.08;background-image:repeating-linear-gradient(45deg,#fff 0 2px,transparent 2px 22px),repeating-linear-gradient(-45deg,#fff 0 2px,transparent 2px 22px)}
+  #splash img{width:104px;height:104px;border-radius:24px;box-shadow:0 10px 30px rgba(0,0,0,.35);animation:muncul .6s ease both}
+  #splash .salam{font-size:15px;opacity:.85;margin-top:14px}
+  #splash .nama{font-size:26px;font-weight:700;letter-spacing:.3px}
+  #splash .weton{margin-top:14px;font-size:22px;font-weight:700;color:#ffd58a}
+  #splash .tgl{font-size:14px;opacity:.9}
+  #splash .jw{font-size:13px;opacity:.75}
+  #splash .ist{display:inline-block;margin-top:6px;font-size:12px;padding:3px 10px;border-radius:99px;background:rgba(255,213,138,.2);color:#ffd58a}
+  #splash .muat{position:absolute;bottom:calc(36px + env(safe-area-inset-bottom));left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:10px;font-size:12px;opacity:.75}
+  #splash .titik{display:flex;gap:6px}
+  #splash .titik i{width:8px;height:8px;border-radius:50%;background:#ffd58a;animation:loncat 1s infinite ease-in-out}
+  #splash .titik i:nth-child(2){animation-delay:.15s}#splash .titik i:nth-child(3){animation-delay:.3s}
+  @keyframes loncat{0%,80%,100%{transform:scale(.5);opacity:.4}40%{transform:scale(1);opacity:1}}
+  @keyframes muncul{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
+  @media (prefers-reduced-motion:reduce){#splash img,#splash .titik i{animation:none}}
   [hidden]{display:none!important}
   body.frame{padding:0;display:block;background:#f6f1e7}
   #appframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#f6f1e7}
@@ -58,6 +76,28 @@
   // Alamat aplikasi web Apps Script (berakhiran /exec). Akses tetap dijaga akun Google + Authenticator.
   var APP_URL = 'https://script.google.com/macros/s/AKfycbx60HfYSvuJXf1l6GY0xQXrcMXM4mn2fubQISW0wVtQu0ZJs1M6dwtrMtUnxNLSFoF_/exec';
 
+
+  // Kalender Jawa ringkas (sama dengan perhitungan di aplikasi: Sultan Agungan, kurup Asapon)
+  function jawaHariIni() {
+    var DAY = 864e5, HARI = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'], PAS = ['Legi','Pahing','Pon','Wage','Kliwon'];
+    var BLN = ['Sura','Sapar','Mulud','Bakda Mulud','Jumadil Awal','Jumadil Akhir','Rejeb','Ruwah','Pasa','Sawal','Sela','Besar'];
+    var THN = ['Alip','Ehe','Jimawal','Je','Dal','Be','Wawu','Jimakir'], PJ = [354,355,354,354,355,354,354,355];
+    var BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+    var wib = new Date(Date.now() + 7 * 3600e3), n = Math.floor(Date.UTC(wib.getUTCFullYear(), wib.getUTCMonth(), wib.getUTCDate()) / DAY);
+    var w = wib.getUTCDay(), ps = ((n - Math.floor(Date.UTC(1945, 7, 17) / DAY)) % 5 + 5) % 5;
+    var r = { weton: HARI[w] + ' ' + PAS[ps], tgl: HARI[w] + ', ' + wib.getUTCDate() + ' ' + BULAN[wib.getUTCMonth()] + ' ' + wib.getUTCFullYear(), jam: wib.getUTCHours(), jw: '',
+      ist: (w === 5 && ps === 4) ? 'Jumat Kliwon' : (w === 2 && ps === 4) ? 'Selasa Kliwon (Anggara Kasih)' : '' };
+    var rem = n - Math.floor(Date.UTC(1936, 2, 24) / DAY);
+    if (rem < 0) return r;
+    var y = 1867 + Math.floor(rem / 2835) * 8; rem %= 2835;
+    while (rem >= PJ[(y - 1867) % 8]) { rem -= PJ[(y - 1867) % 8]; y++; }
+    if (y > 1986) return r;
+    var kab = PJ[(y - 1867) % 8] === 355, mo = 0;
+    for (;;) { var L = mo % 2 === 0 ? 30 : 29; if (mo === 11 && kab) L = 30; if (rem < L) break; rem -= L; mo++; }
+    r.jw = (rem + 1) + ' ' + BLN[mo] + ' ' + y + ' ' + THN[(y - 1867) % 8];
+    return r;
+  }
+
   var siap = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(APP_URL);
   var openBtn = document.getElementById('open'), statusEl = document.getElementById('status');
   var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
@@ -70,10 +110,27 @@
     // Dibuka dari ikon: tampilkan aplikasi layar penuh di dalam peluncur (tanpa bilah browser).
     document.body.className = 'frame';
     document.querySelector('.box').hidden = true;
+    // Layar pembuka: menutupi jeda saat aplikasi dimuat
+    var j = jawaHariIni(), salam = j.jam < 11 ? 'Selamat pagi' : j.jam < 15 ? 'Selamat siang' : j.jam < 18 ? 'Selamat sore' : 'Selamat malam';
+    var sp = document.createElement('div'); sp.id = 'splash'; sp.setAttribute('role', 'status');
+    var el = function (tag, cls, txt) { var x = document.createElement(tag); if (cls) x.className = cls; if (txt != null) x.textContent = txt; sp.appendChild(x); return x; };
+    var ik = el('img'); ik.src = 'icons/icon-512.png'; ik.alt = '';
+    el('div', 'salam', salam + ', Ari');
+    el('div', 'nama', 'Asisten Pribadi');
+    el('div', 'weton', j.weton);
+    el('div', 'tgl', j.tgl);
+    if (j.jw) el('div', 'jw', j.jw);
+    if (j.ist) el('div', 'ist', '✨ ' + j.ist);
+    var mu = el('div', 'muat'); mu.innerHTML = '<div class="titik"><i></i><i></i><i></i></div><span>Menyiapkan…</span>';
+    document.body.appendChild(sp);
+    var mulai = Date.now(), selesai = false;
+    var tutup = function () { if (selesai) return; selesai = true; sp.classList.add('hilang'); setTimeout(function () { sp.remove(); }, 600); };
     var fr = document.createElement('iframe');
     fr.id = 'appframe'; fr.src = APP_URL; fr.title = 'Asisten Pribadi';
     fr.setAttribute('allow', 'microphone; clipboard-write');
     fr.setAttribute('referrerpolicy', 'no-referrer');
+    fr.addEventListener('load', function () { setTimeout(tutup, Math.max(900, 1600 - (Date.now() - mulai))); });
+    setTimeout(tutup, 12000);
     document.body.appendChild(fr);
     // Jika akun Google belum login di Chrome, halaman login Google tidak bisa tampil di dalam bingkai.
     var bantu = document.createElement('div'); bantu.id = 'bantuan'; bantu.hidden = true;
