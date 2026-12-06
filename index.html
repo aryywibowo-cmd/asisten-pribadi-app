@@ -104,7 +104,7 @@
   if (!siap) { openBtn.hidden = true; statusEl.textContent = 'Alamat aplikasi belum diisi di index.html.'; }
   else openBtn.href = APP_URL;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () {});
 
   if (standalone && siap) {
     // Dibuka dari ikon: tampilkan aplikasi layar penuh di dalam peluncur (tanpa bilah browser).
