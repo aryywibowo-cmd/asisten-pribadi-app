@@ -28,6 +28,10 @@
   .steps{text-align:left;background:rgba(0,0,0,.18);border-radius:14px;padding:12px 14px 12px 32px;margin-top:16px;font-size:14px}
   .small{font-size:12px;opacity:.7;margin-top:18px}
   [hidden]{display:none!important}
+  body.frame{padding:0;display:block;background:#f6f1e7}
+  #appframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#f6f1e7}
+  #bantuan{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));background:#2b2118;color:#fff;border-radius:12px;padding:10px 12px;font-size:13px;text-align:left;z-index:2}
+  #bantuan a{color:#ffd58a}
 </style>
 </head>
 <body>
@@ -63,9 +67,23 @@
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 
   if (standalone && siap) {
-    // Dibuka dari ikon: langsung masuk ke aplikasi.
-    statusEl.textContent = 'Membuka…';
-    location.replace(APP_URL);
+    // Dibuka dari ikon: tampilkan aplikasi layar penuh di dalam peluncur (tanpa bilah browser).
+    document.body.className = 'frame';
+    document.querySelector('.box').hidden = true;
+    var fr = document.createElement('iframe');
+    fr.id = 'appframe'; fr.src = APP_URL; fr.title = 'Asisten Pribadi';
+    fr.setAttribute('allow', 'microphone; clipboard-write');
+    fr.setAttribute('referrerpolicy', 'no-referrer');
+    document.body.appendChild(fr);
+    // Jika akun Google belum login di Chrome, halaman login Google tidak bisa tampil di dalam bingkai.
+    var bantu = document.createElement('div'); bantu.id = 'bantuan'; bantu.hidden = true;
+    bantu.innerHTML = 'Layar kosong? Login akun Google dulu: <a id="bukaLangsung" target="_blank" rel="noreferrer">buka di Chrome</a>, lalu kembali ke sini. <a href="#" id="tutupBantu">Tutup</a>';
+    document.body.appendChild(bantu);
+    document.getElementById('bukaLangsung').href = APP_URL;
+    document.getElementById('tutupBantu').onclick = function (e) { e.preventDefault(); bantu.hidden = true; };
+    // Petunjuk hanya muncul pada pembukaan pertama.
+    var sudah = false; try { sudah = localStorage.getItem('ap_petunjuk') === '1'; localStorage.setItem('ap_petunjuk', '1'); } catch (e) { }
+    if (!sudah) setTimeout(function () { bantu.hidden = false; setTimeout(function () { bantu.hidden = true; }, 15000); }, 6000);
   } else if (!standalone) {
     var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
     var deferred = null, inst = document.getElementById('install');
