@@ -104,6 +104,40 @@
   if (!siap) { openBtn.hidden = true; statusEl.textContent = 'Alamat aplikasi belum diisi di index.html.'; }
   else openBtn.href = APP_URL;
 
+  // ---------- Sidik jari (passkey) untuk aplikasi di dalam bingkai ----------
+  // Hanya melayani halaman aplikasi Apps Script yang berada di dalam peluncur ini.
+  function b64e(buf) { var u = new Uint8Array(buf), s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function b64d(t) { t = String(t).replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; var bin = atob(t), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  window.addEventListener('message', function (e) {
+    var m = e.data;
+    if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin) || !m || m.ap !== 1 || !m.type || !e.source) return;
+    try { if (e.source.top !== window) return; } catch (x) { return; }
+    var balas = function (o) { o.ap = 1; o.balas = m.id; e.source.postMessage(o, e.origin); };
+    var gagal = function (err) { balas({ ok: false, error: (err && err.name === 'NotAllowedError') ? 'NotAllowedError' : (err && err.message) || String(err) }); };
+    if (!window.PublicKeyCredential || !navigator.credentials) { balas({ ok: false, error: 'HP/browser ini belum mendukung sidik jari.' }); return; }
+    var d = m.data || {};
+    if (m.type === 'bio-cek') {
+      PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function (v) { balas(v ? { ok: true } : { ok: false, error: 'Atur sidik jari / kunci layar di HP dulu.' }); }, gagal);
+    } else if (m.type === 'bio-create') {
+      navigator.credentials.create({ publicKey: {
+        rp: { id: location.hostname, name: 'Asisten Pribadi' },
+        user: { id: b64d(d.userId), name: 'ARY', displayName: 'ARY' },
+        challenge: b64d(d.challenge),
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
+        timeout: 60000, attestation: 'none' } }).then(function (c) {
+        var ua = navigator.userAgent, nama = /Android/i.test(ua) ? 'HP Android' : /iPhone|iPad/i.test(ua) ? 'iPhone' : 'Perangkat';
+        balas({ ok: true, id: b64e(c.rawId), spki: b64e(c.response.getPublicKey()), alg: c.response.getPublicKeyAlgorithm(), clientData: b64e(c.response.clientDataJSON), nama: nama });
+      }, gagal);
+    } else if (m.type === 'bio-get') {
+      navigator.credentials.get({ publicKey: {
+        challenge: b64d(d.challenge), rpId: location.hostname, userVerification: 'required', timeout: 60000,
+        allowCredentials: (d.ids || []).map(function (id) { return { type: 'public-key', id: b64d(id) }; }) } }).then(function (a) {
+        balas({ ok: true, id: b64e(a.rawId), authData: b64e(a.response.authenticatorData), clientData: b64e(a.response.clientDataJSON), sig: b64e(a.response.signature) });
+      }, gagal);
+    }
+  });
+
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () {});
 
   if (standalone && siap) {
